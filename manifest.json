@@ -1,0 +1,11 @@
+{
+    "name": "Company Structure Tree",
+    "version": "1.0.0",
+    "author": "Stefan Warnat",
+    "releaseDate": "2026-08-27",
+    "description": "Add a bottomPanel to show collapsible company tree structure with parent to child",
+    "acceptableVersions": [
+        ">=10.0.0 <11.0.0"
+    ],
+    "skipBackup": true
+}

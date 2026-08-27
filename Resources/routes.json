@@ -1,0 +1,7 @@
+[
+    {
+        "route": "/Account/action/accountTree",
+        "method": "get",
+        "actionClassName": "Espo\\Modules\\CompanyStructure\\Tools\\AccountTree\\Api\\GetTree"
+    }
+]

@@ -1,0 +1,47 @@
+{
+    "controller": "company-structure:controllers/account",
+    "collection": "company-structure:collections/account-tree",
+    "recordViews": {
+        "listTree": "company-structure:views/account/record/list-tree"
+    },
+    "bottomPanels": {
+        "detail": [
+            {
+                "name": "companyStructure",
+                "label": "Firmenstruktur",
+                "view": "company-structure:views/account/record/panels/company-structure",
+                "order": 1,
+                "sticked": false
+            }
+        ]
+    },
+    "menu": {
+        "list": {
+            "buttons": [
+                {
+                    "label": "Tree View",
+                    "link": "#Account/listTree",
+                    "acl": "read"
+                }
+            ]
+        },
+        "listTree": {
+            "buttons": [
+                {
+                    "label": "List View",
+                    "link": "#Account/list",
+                    "acl": "read"
+                }
+            ]
+        }
+    },
+    "relationshipPanels": {
+        "parent": {
+            "layout": null
+        },
+        "cParent": {
+            "layout": null,
+            "selectPrimaryFilterName": null
+        }
+    }
+}

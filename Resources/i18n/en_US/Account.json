@@ -1,0 +1,9 @@
+{
+    "fields": {
+        "cParent": "Mitglied von"
+    },
+    "links": {
+        "cParent": "Mitglied von",
+        "cAccounts": "Firmen"
+    }
+}

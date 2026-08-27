@@ -1,0 +1,169 @@
+name: Build EspoCRM extension
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish extension ZIP
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate tag and determine version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          tag="${GITHUB_REF_NAME}"
+
+          if [[ ! "$tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "Unsupported tag '$tag'. Expected format: vx.y.z" >&2
+            exit 1
+          fi
+
+          version="${BASH_REMATCH[1]}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "archive=company-structure-$version.zip" >> "$GITHUB_OUTPUT"
+
+      - name: Validate source files
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          test -f manifest.json
+          test -f Resources/module.json
+          test -d client
+
+          php -r '
+            $manifest = json_decode(
+                file_get_contents("manifest.json"),
+                true,
+                512,
+                JSON_THROW_ON_ERROR
+            );
+
+            foreach ([
+                "name",
+                "version",
+                "author",
+                "releaseDate",
+                "description",
+                "acceptableVersions",
+            ] as $property) {
+                if (!array_key_exists($property, $manifest)) {
+                    fwrite(STDERR, "Missing manifest property: $property\n");
+                    exit(1);
+                }
+            }
+          '
+
+          find . -path './.git' -prune -o -path './client' -prune -o -name '*.json' -type f -print0 \
+            | xargs -0 -r -n1 php -r '
+                json_decode(
+                    file_get_contents($argv[1]),
+                    true,
+                    512,
+                    JSON_THROW_ON_ERROR
+                );
+              '
+
+          find . -path './.git' -prune -o -name '*.php' -type f -print0 \
+            | xargs -0 -r -n1 php -l
+
+          find client -name '*.js' -type f -print0 \
+            | xargs -0 -r -n1 node --check
+
+      - name: Build installable ZIP
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          ARCHIVE: ${{ steps.version.outputs.archive }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          stage="$RUNNER_TEMP/company-structure-extension"
+          module_target="$stage/files/custom/Espo/Modules/CompanyStructure"
+          client_target="$stage/files/client/custom/modules/company-structure"
+
+          rm -rf "$stage"
+          mkdir -p "$module_target" "$client_target" dist
+
+          cp -a Hooks Resources Tools "$module_target/"
+          cp -a client/. "$client_target/"
+
+          php -r '
+            $source = $argv[1];
+            $target = $argv[2];
+            $version = $argv[3];
+
+            $manifest = json_decode(
+                file_get_contents($source),
+                true,
+                512,
+                JSON_THROW_ON_ERROR
+            );
+
+            $manifest["version"] = $version;
+
+            file_put_contents(
+                $target,
+                json_encode(
+                    $manifest,
+                    JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
+                ) . "\n"
+            );
+          ' manifest.json "$stage/manifest.json" "$VERSION"
+
+          (
+            cd "$stage"
+            zip -q -r "$GITHUB_WORKSPACE/dist/$ARCHIVE" manifest.json files
+          )
+
+      - name: Verify ZIP structure and manifest version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          ARCHIVE: ${{ steps.version.outputs.archive }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          archive="dist/$ARCHIVE"
+          entries="$(unzip -Z1 "$archive")"
+
+          grep -qx 'manifest.json' <<< "$entries"
+          grep -q '^files/custom/Espo/Modules/CompanyStructure/' <<< "$entries"
+          grep -q '^files/client/custom/modules/company-structure/' <<< "$entries"
+
+          if grep -q '^files/custom/Espo/Modules/CompanyStructure/manifest.json$' <<< "$entries"; then
+            echo 'manifest.json must only exist at ZIP root.' >&2
+            exit 1
+          fi
+
+          packaged_version="$({ unzip -p "$archive" manifest.json; } | php -r '
+            $manifest = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR);
+            echo $manifest["version"];
+          ')"
+
+          test "$packaged_version" = "$VERSION"
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: company-structure-${{ steps.version.outputs.version }}
+          path: dist/${{ steps.version.outputs.archive }}
+          if-no-files-found: error
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/${{ steps.version.outputs.archive }}
+          generate_release_notes: true

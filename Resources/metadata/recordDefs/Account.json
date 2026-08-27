@@ -1,0 +1,8 @@
+{
+    "beforeCreateHookClassNameList": [
+        "Espo\\Modules\\CompanyStructure\\Hooks\\Account\\ValidateCompanyTree"
+    ],
+    "beforeUpdateHookClassNameList": [
+        "Espo\\Modules\\CompanyStructure\\Hooks\\Account\\ValidateCompanyTree"
+    ]
+}

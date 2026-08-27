@@ -1,0 +1,23 @@
+{
+    "fields": {
+        "cParent": {
+            "type": "linkParent",
+            "entityList": [
+                "Account"
+            ]
+        }
+    },
+    "links": {
+        "cParent": {
+            "type": "belongsToParent",
+            "foreign": "cAccounts",
+            "isCustom": true
+        },
+        "cAccounts": {
+            "type": "hasChildren",
+            "foreign": "cParent",
+            "entity": "Account",
+            "isCustom": true
+        }
+    }
+}
